@@ -656,7 +656,9 @@ local function startMatch()
         task.wait(1)
         Event:FireServer({ data = toBuffer({ 85, 0, 3, 2, 9, 0, 0, 0, 67, 104, 97, 110, 103, 101, 77, 97, 112, 1, 0, 0, 64, 154, 239, 148, 233, 65, 2, 12, 0, 0, 0, 77, 111, 117, 110, 116, 97, 105, 110, 115, 77, 97, 112 }), references = {} })
         task.wait(1)
-        Event:FireServer({ data = toBuffer({ 85, 0, 2, 2, 10, 0, 0, 0, 83, 116, 97, 114, 116, 80, 97, 114, 116, 121, 1, 0, 0, 64, 154, 239, 148, 233, 65 }), references = {} })
+        -- [UPDATED] Cobalt-generated StartParty packet (final "join server" fire)
+        -- Replaces the previous {..., 64, 154, 239, 148, 233, 65} tail with the Cobalt timestamp bytes.
+        Event:FireServer({ data = toBuffer({ 85, 0, 2, 2, 10, 0, 0, 0, 83, 116, 97, 114, 116, 80, 97, 114, 116, 121, 1, 0, 0, 64, 43, 29, 92, 241, 65 }), references = {} })
     end)
     local mainGui = getMainGui()
     if mainGui then
