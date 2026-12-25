@@ -2,7 +2,7 @@
 -- SINGLE SCRIPT LOADER — Mountains
 -- ==========================================
 -- SETUP:
---   1. Save the "2xGMK/Baller/Jester/PartyMan" script as -> mountains.lua
+--   1. Save the "2xGMK/Baller/Jester/PartyMan" script as -> mountains2.lua
 --   2. Run this loader.
 --   3. Click the Mountains button to load it.
 --   4. Selection is remembered across runs.
@@ -19,7 +19,7 @@ local lp = Players.LocalPlayer
 -- ==========================================
 -- CONFIG
 -- ==========================================
-local SCRIPT_PATH = "mountains.lua"
+local SCRIPT_PATH = "mountains2.lua"
 local SELECTION_FILE = "loader_selection_single.txt"
 
 -- ==========================================
@@ -38,7 +38,7 @@ end
 -- ==========================================
 local function saveSelection(selected)
     if type(writefile) ~= "function" then return end
-    pcall(writefile, SELECTION_FILE, selected and "mountains" or "")
+    pcall(writefile, SELECTION_FILE, selected and "mountains2" or "")
 end
 
 local function loadSelection()
@@ -50,7 +50,7 @@ local function loadSelection()
     local ok2, content = pcall(readfile, SELECTION_FILE)
     if not ok2 or type(content) ~= "string" then return false end
     content = content:gsub("%s+", "")
-    return content == "mountains"
+    return content == "mountains2"
 end
 
 -- ==========================================
@@ -115,8 +115,8 @@ local function unloadLoadedScript()
     currentLoaded = false
 end
 
--- Load the mountains script
-local function loadMountains()
+-- Load the mountains2 script
+local function loadMountains2()
     if type(isfile) ~= "function" then
         return false, "executor missing isfile"
     end
