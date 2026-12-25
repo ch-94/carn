@@ -1,5 +1,5 @@
 -- ==========================================
--- SINGLE SCRIPT LOADER — Mountains
+-- SINGLE SCRIPT LOADER — Mountains2
 -- ==========================================
 -- SETUP:
 --   1. Save the "2xGMK/Baller/Jester/PartyMan" script as -> mountains2.lua
@@ -116,7 +116,7 @@ local function unloadLoadedScript()
 end
 
 -- Load the mountains2 script
-local function loadMountains2()
+local function loadMountains()
     if type(isfile) ~= "function" then
         return false, "executor missing isfile"
     end
@@ -197,13 +197,13 @@ title.TextSize = 13
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = main
 
--- Mountains button (full width)
+-- Mountains2 button (full width)
 local mountainsBtn = Instance.new("TextButton")
 mountainsBtn.Size = UDim2.new(1, -16, 0, 30)
 mountainsBtn.Position = UDim2.new(0, 8, 0, 28)
 mountainsBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
 mountainsBtn.BorderSizePixel = 0
-mountainsBtn.Text = "Mountains"
+mountainsBtn.Text = "Mountains2"
 mountainsBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 mountainsBtn.Font = Enum.Font.GothamBold
 mountainsBtn.TextSize = 12
@@ -241,7 +241,7 @@ Instance.new("UICorner", unloadBtn).CornerRadius = UDim.new(0, 4)
 local function updateButtons()
     if currentLoaded then
         TweenService:Create(mountainsBtn, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(50, 180, 50)}):Play()
-        statusLabel.Text = "Loaded: Mountains"
+        statusLabel.Text = "Loaded: Mountains2"
         statusLabel.TextColor3 = Color3.fromRGB(120, 220, 120)
     else
         TweenService:Create(mountainsBtn, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(50, 50, 50)}):Play()
