@@ -168,12 +168,14 @@ local GMK1_PKT   = { 39, 0, 4, 2, 36, 0, 0, 0, 100, 48, 101, 100, 98, 52, 52, 97
 
 -- ==========================================
 -- ULTIMATE STEALTH / SPOOFING SYSTEM
+-- [OPTIMIZED] Check self/key BEFORE expensive checkcaller()
 -- ==========================================
 pcall(function()
     local oldIndex
     oldIndex = hookmetamethod(game, "__index", function(self, key)
-        if not checkcaller() then
-            if self == lp then
+        -- Short-circuit: only lp matters. Skip checkcaller for 99% of reads.
+        if self == lp then
+            if not checkcaller() then
                 if key == "Name" then return SPOOF_NAME end
                 if key == "DisplayName" then return SPOOF_DISPLAY end
             end
@@ -183,16 +185,15 @@ pcall(function()
 
     local oldNewIndex
     oldNewIndex = hookmetamethod(game, "__newindex", function(self, key, value)
-        if not checkcaller() and type(key) == "string" then
-            if key == "Text" or key == "Value" then
-                if type(value) == "string" then
-                    if value == ORIGINAL_NAME then value = SPOOF_DISPLAY
-                    elseif value == ORIGINAL_DISPLAY then value = SPOOF_DISPLAY
-                    elseif value == "@" .. ORIGINAL_NAME then value = "@" .. SPOOF_NAME
-                    elseif string.find(value, ORIGINAL_NAME, 1, true) or string.find(value, ORIGINAL_DISPLAY, 1, true) then
-                        value = string.gsub(value, ORIGINAL_DISPLAY, SPOOF_DISPLAY)
-                        value = string.gsub(value, ORIGINAL_NAME, SPOOF_NAME)
-                    end
+        -- Short-circuit: only Text/Value keys matter. Skip checkcaller for all other writes.
+        if (key == "Text" or key == "Value") and not checkcaller() then
+            if type(value) == "string" then
+                if value == ORIGINAL_NAME then value = SPOOF_DISPLAY
+                elseif value == ORIGINAL_DISPLAY then value = SPOOF_DISPLAY
+                elseif value == "@" .. ORIGINAL_NAME then value = "@" .. SPOOF_NAME
+                elseif string.find(value, ORIGINAL_NAME, 1, true) or string.find(value, ORIGINAL_DISPLAY, 1, true) then
+                    value = string.gsub(value, ORIGINAL_DISPLAY, SPOOF_DISPLAY)
+                    value = string.gsub(value, ORIGINAL_NAME, SPOOF_NAME)
                 end
             end
         end
@@ -203,7 +204,7 @@ pcall(function()
     oldNameCall = hookmetamethod(game, "__namecall", function(self, ...)
         if not checkcaller() then
             local method = getnamecallmethod()
-            if self == lp and method == "GetFullName" then return SPOOF_DISPLAY end
+            if method == "GetFullName" and self == lp then return SPOOF_DISPLAY end
             
             if method == "SendAsync" then
                 local args = {...}
@@ -267,8 +268,13 @@ local function processObj(obj)
     end
 end
 
+-- [OPTIMIZED] Weak-table tracking of hooked GUIs. No repeated full scans,
+-- no duplicate DescendantAdded connections. PlayerGui respawn is caught
+-- automatically because the old reference gets GC'd.
+local hookedGuis = setmetatable({}, {__mode = "k"})
 local function hookGui(gui)
-    if not gui then return end
+    if not gui or hookedGuis[gui] then return end
+    hookedGuis[gui] = true
     for _, obj in ipairs(gui:GetDescendants()) do
         processObj(obj)
     end
@@ -278,10 +284,9 @@ end
 task.spawn(function()
     while isRunning do
         pcall(function()
-            hookGui(game:GetService("CoreGui"))
-            if lp:FindFirstChild("PlayerGui") then
-                hookGui(lp.PlayerGui)
-            end
+            hookGui(CoreGui)
+            local pg = lp:FindFirstChild("PlayerGui")
+            if pg then hookGui(pg) end
         end)
         task.wait(1)
     end
@@ -430,7 +435,9 @@ logPad.PaddingTop = UDim.new(0, 5)
 logPad.PaddingLeft = UDim.new(0, 5)
 logPad.Parent = logFrame
 
+-- [OPTIMIZED] Deque-based log management — no repeated table.sort() on every log.
 local currentLogOrder = 0
+local logLabels = {}
 local function addLog(text, color)
     if not logFrame or not logFrame.Parent or loggingPaused then return end
     local isAtBottom = (logFrame.CanvasPosition.Y >= (logFrame.CanvasSize.Y.Offset - logFrame.AbsoluteSize.Y - 20))
@@ -446,14 +453,10 @@ local function addLog(text, color)
         lbl.Font = Enum.Font.Code
         lbl.TextSize = 11
         lbl.Parent = logFrame
-        local labels = {}
-        for _, c in ipairs(logFrame:GetChildren()) do
-            if c:IsA("TextLabel") then labels[#labels + 1] = c end
-        end
-        table.sort(labels, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
-        while #labels > CONFIG.MAX_LOG_LINES do
-            labels[1]:Destroy()
-            table.remove(labels, 1)
+        logLabels[#logLabels + 1] = lbl
+        while #logLabels > CONFIG.MAX_LOG_LINES do
+            local old = table.remove(logLabels, 1)
+            if old and old.Parent then old:Destroy() end
         end
         logFrame.CanvasSize = UDim2.new(0, 0, 0, logLayout.AbsoluteContentSize.Y + logPad.PaddingTop.Offset + 5)
         if isAtBottom then
@@ -519,10 +522,16 @@ local function getMainGui()
     return cachedMainGui
 end
 
+-- [OPTIMIZED] Cache the Money ValueBase reference — avoids 2× FindFirstChild per call
+local cachedMoneyObj
 local function getCurrentMoney()
-    local leaderstats = lp:FindFirstChild("leaderstats")
-    local moneyObj = leaderstats and leaderstats:FindFirstChild("Money")
-    if moneyObj and moneyObj:IsA("ValueBase") then return parseMoney(tostring(moneyObj.Value)) end
+    if not cachedMoneyObj or not cachedMoneyObj.Parent then
+        local leaderstats = lp:FindFirstChild("leaderstats")
+        cachedMoneyObj = leaderstats and leaderstats:FindFirstChild("Money")
+    end
+    if cachedMoneyObj and cachedMoneyObj:IsA("ValueBase") then
+        return parseMoney(tostring(cachedMoneyObj.Value))
+    end
     local mainGui = getMainGui()
     local loadout = mainGui and safeFind(mainGui, "LoadoutTop")
     local moneyLbl = loadout and safeFind(loadout, "MoneyLabel")
@@ -722,30 +731,36 @@ task.spawn(function()
 end)
 
 -- ==========================================
--- TOWER SORTER
+-- TOWER SORTER [OPTIMIZED — 0.25s cache to stop repeated sorts]
 -- ==========================================
+local towerListCache = {}
 local function getTowerList(nameMatch)
-    local list = {}
     local towers = workspace:FindFirstChild("Towers")
-    if towers and Visual_m and Visual_m.entities then
-        for _, m in ipairs(towers:GetChildren()) do
-            if string.find(m.Name, nameMatch) then
-                local id = m:GetAttribute("EntityId")
-                if id and Visual_m.entities[id] then
-                    table.insert(list, {model = m, data = Visual_m.entities[id]})
-                end
+    if not towers or not Visual_m or not Visual_m.entities then return {} end
+    local now = tick()
+    local cached = towerListCache[nameMatch]
+    if cached and (now - cached.time) < 0.25 then
+        return cached.list
+    end
+    local list = {}
+    for _, m in ipairs(towers:GetChildren()) do
+        if string.find(m.Name, nameMatch) then
+            local id = m:GetAttribute("EntityId")
+            if id and Visual_m.entities[id] then
+                table.insert(list, {model = m, data = Visual_m.entities[id]})
             end
         end
-        table.sort(list, function(a, b)
-            local posA = a.model:GetPivot().Position
-            local posB = b.model:GetPivot().Position
-            if math.abs(posA.X - posB.X) > 0.5 then
-                return posA.X > posB.X
-            else
-                return posA.Z > posB.Z
-            end
-        end)
     end
+    table.sort(list, function(a, b)
+        local posA = a.model:GetPivot().Position
+        local posB = b.model:GetPivot().Position
+        if math.abs(posA.X - posB.X) > 0.5 then
+            return posA.X > posB.X
+        else
+            return posA.Z > posB.Z
+        end
+    end)
+    towerListCache[nameMatch] = {list = list, time = now}
     return list
 end
 
@@ -902,6 +917,8 @@ end)
 
 -- ==========================================
 -- [NEW] T0 TELEPORT + HOLD-E PROMPT SYSTEM
+-- [OPTIMIZED] Cache T0 root + prompt. Prompt re-scanned every 2s instead
+--             of every 0.15s. Root invalidated when destroyed.
 -- ==========================================
 local function findT0Root()
     local t0 = workspace:FindFirstChild("T0")
@@ -938,9 +955,17 @@ end
 
 task.spawn(function()
     local promptCooldowns = setmetatable({}, {__mode = "k"})
+    local cachedT0, cachedRoot, cachedPrompt
+    local lastPromptScan = 0
+
     while gui.Parent and isRunning do
         pcall(function()
-            local t0, root = findT0Root()
+            -- Invalidate cached root if T0 was destroyed/respawned
+            if not cachedRoot or not cachedRoot.Parent then
+                cachedT0, cachedRoot = findT0Root()
+                cachedPrompt = nil
+            end
+            local t0, root = cachedT0, cachedRoot
             if t0 and root then
                 local char = lp.Character
                 local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -948,10 +973,15 @@ task.spawn(function()
                 if hrp and hum and hum.Health > 0 then
                     -- Loop teleport (no spinning) to T0's root
                     hrp.CFrame = root.CFrame
-                    -- Look for hold-E prompt and trigger it
-                    local prompt = findHoldEPrompt(t0, root)
+
+                    -- Re-scan prompt only if destroyed or every 2s
+                    local now = tick()
+                    if not cachedPrompt or not cachedPrompt.Parent or (now - lastPromptScan) > 2 then
+                        lastPromptScan = now
+                        cachedPrompt = findHoldEPrompt(t0, root)
+                    end
+                    local prompt = cachedPrompt
                     if prompt then
-                        local now = tick()
                         local cd = promptCooldowns[prompt] or 0
                         if now >= cd then
                             local holdDur = prompt.HoldDuration or 0
