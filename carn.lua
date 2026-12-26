@@ -40,15 +40,15 @@ local LOBBY_ID = 18343561950
 local ORIGINAL_NAME = lp.Name
 local ORIGINAL_DISPLAY = lp.DisplayName
 
-local SPOOF_NAME = ""
-local SPOOF_DISPLAY = ""
+local SPOOF_NAME = "carnbot"
+local SPOOF_DISPLAY = "carnbot"
 
 local CONFIG = {
     MIN_MONEY        = 1000,
     FIRE_COOLDOWN    = 0,
     UPGRADE_GAP      = 0.6,
     MAX_LOG_LINES    = 100,
-    LOOP_LIMIT       = 30
+    LOOP_LIMIT       = 300
 }
 
 local isRunning = true
