@@ -48,7 +48,7 @@ local CONFIG = {
     FIRE_COOLDOWN    = 0,
     UPGRADE_GAP      = 0.6,
     MAX_LOG_LINES    = 100,
-    LOOP_LIMIT       = 300
+    LOOP_LIMIT       = 30
 }
 
 local isRunning = true
